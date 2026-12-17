@@ -364,42 +364,44 @@
 
                 clearInterval(buscarTablaResultados);
 
-                let filaEncontrada = false;
-
-                filasResultados.forEach((fila) => {
+                const buscado = codigoBuscado.trim();
+                
+                const filaCoincidente = Array.from(filasResultados).find((fila) => {
                     const celdas = fila.querySelectorAll("td");
-
-                    if (celdas.length >= 4) {
-                        const codigoOS = celdas[1].innerText.trim();
-
-                        if (codigoBuscado.includes(codigoOS) || codigoOS.includes(codigoBuscado)) {
-                            filaEncontrada = true;
-
-                            const botonDescarga = fila.querySelector("button, a, [role='button']");
-
-                            if (botonDescarga) {
-                                const urlDescarga = botonDescarga.getAttribute("data-url") || botonDescarga.getAttribute("href");
-
-                                if (urlDescarga) {
-                                    GM_openInTab(urlDescarga, { active: false, insert: true });
+                    if (celdas.length < 4) return false;
+                
+                    const codigoOS = celdas[1].innerText.trim();
+                    console.log(`Comparando PAMI "${buscado}" con D+Web "${codigoOS}"`);
+                
+                    return codigoOS !== "" && codigoOS === buscado;
+                });
+                
+                const filaEncontrada = Boolean(filaCoincidente);
+                
+                if (filaCoincidente) {
+                    const codigoOS = filaCoincidente.querySelectorAll("td")[1].innerText.trim();
+                    const botonDescarga = filaCoincidente.querySelector("button, a, [role='button']");
+                
+                    if (botonDescarga) {
+                        const urlDirecta = botonDescarga.getAttribute("data-url");
+                        const urlDescarga = urlDirecta || botonDescarga.getAttribute("href");
+                
+                        if (urlDescarga) {
+                            GM_openInTab(urlDescarga, { active: false, insert: true });
+                        }
+                
+                        if (urlDirecta) {
+                            GM_download({
+                                url: urlDirecta,
+                                name: `pami/informe_${afiliado}_${codigoOS}.pdf`,
+                                onload: () => {
+                                    console.log("Descarga silenciosa completada con éxito en el disco.");
+                                    LimpiarBuscadorNextUI();
                                 }
-
-                                const urlDirecta = botonDescarga.getAttribute("data-url");
-                                if (urlDirecta) {
-                                    GM_download({
-                                        url: urlDirecta,
-                                        name: `pami/informe_${afiliado}_${codigoOS}.pdf`,
-                                        onload: () => {
-                                            console.log("Descarga silenciosa completada con éxito en el disco.");
-                                            // AHORA SÍ: El archivo se guardó completamente, procedemos a limpiar
-                                            LimpiarBuscadorNextUI();
-                                        }
-                                    });
-                                }
-                            }
+                            });
                         }
                     }
-                });
+                }
 
                 if (!filaEncontrada) {
                     console.log(`No se encontró ninguna fila en tu sistema que coincida con el código de práctica de PAMI: ${codigoBuscado}`);
